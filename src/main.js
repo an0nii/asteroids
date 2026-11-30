@@ -3,6 +3,7 @@ import { createGame, stepGame, WORLD, RADII } from './game/core.js';
 import { createRenderer } from './render.js';
 import { missions } from './missions/catalog.js';
 import { RALLY } from './game/rally.js';
+import { DOOMSDAY } from './game/doomsday.js';
 
 const canvas = document.querySelector('#game');
 const render = createRenderer(canvas);
@@ -55,11 +56,20 @@ function updateHud() {
   score.textContent = state.score;
   lives.textContent = state.lives;
   const legacy = state.settings.mode === 'waves';
-  fieldLabel.textContent = legacy ? 'ВОЛНА' : 'АСТЕРОИДЫ';
+  fieldLabel.textContent = legacy ? 'ВОЛНА' : state.doomsday ? 'БРЕЙНРОТЫ' : 'АСТЕРОИДЫ';
   fieldValue.textContent = legacy ? state.wave : state.asteroids.filter(rock => rock.x + RADII[rock.size] >= 0 && rock.x - RADII[rock.size] <= WORLD.width).length;
   missionProgress.hidden = legacy;
   rallyHud.hidden = !state.rally;
-  if (state.rally) {
+  if (state.doomsday) {
+    const blasting = state.doomsday.phase !== 'countdown';
+    const remaining = Math.ceil(Math.max(0, state.settings.durationSeconds - state.elapsed));
+    objective.textContent = blasting ? 'Царь-бомба: ударная волна' : 'Выживите до взрыва Царь-бомбы';
+    objectiveProgress.textContent = blasting
+      ? 'Уничтожено взрывом: ' + state.doomsday.eliminated
+      : (remaining <= DOOMSDAY.dropSeconds ? 'Бомба на подлёте · ' : 'До взрыва: ') + remaining + ' с';
+    missionProgress.max = blasting ? DOOMSDAY.blastSeconds : state.settings.durationSeconds;
+    missionProgress.value = blasting ? state.doomsday.blastElapsed : state.elapsed;
+  } else if (state.rally) {
     const rally = state.rally;
     const stages = { collect: '01 / ПРИГЛАШЕНИЯ', storm: '02 / ДИСКО-ШТОРМ', escape: '03 / ДРИМХАУС' };
     rallyStage.textContent = stages[rally.phase];
@@ -105,6 +115,14 @@ function finish() {
       : 'Щит закончился. Подбирайте сердца и используйте Shift, чтобы проскочить опасный участок. ') + 'Ваш результат: ' + state.score + ' очков.'
     : (won ? result + ' ' : '') + 'Ваш результат: ' + state.score + ' очков.';
   startButton.textContent = won ? 'Повторить миссию' : 'Начать заново';
+  if (state.doomsday) {
+    overlayTitle.textContent = won ? 'Брейнрот обнулён!' : 'Мемы оказались сильнее';
+    overlayTag.textContent = won ? 'ПОСЛЕДНИЙ МЕМ' : 'ЕЩЁ ОДИН ЗАХОД?';
+    overlayCopy.textContent = (won
+      ? 'Царь-бомба очистила орбиту. Уничтожено взрывом: ' + state.doomsday.eliminated + '. '
+      : 'До финального взрыва нужно дожить. Маневрируйте и расчищайте путь огнём. ')
+      + 'Ваш результат: ' + state.score + ' очков.';
+  }
   pauseButton.disabled = true;
   overlay.hidden = false;
   startButton.focus();
@@ -144,7 +162,7 @@ function updateMissionBriefing() {
   document.documentElement.dataset.theme = settings.theme;
   document.querySelector('#mission-title').textContent = settings.title;
   document.querySelector('#mission-description').textContent = settings.description;
-  document.querySelector('#mission-difficulty').textContent = settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
+  document.querySelector('#mission-difficulty').textContent = settings.mode === 'brainrot' ? 'Царь-бомба · ' + settings.durationSeconds + ' с' : settings.mode === 'dream-rally' ? '3 этапа · ' + settings.durationSeconds + ' с' : settings.mode === 'clear' ? 'Одна волна' : settings.mode === 'survival' ? 'Поток · ' + settings.durationSeconds + ' с' : 'Бесконечные волны';
   document.querySelector('#dash-control').hidden = settings.mode !== 'dream-rally';
   overlayCopy.textContent = settings.description;
   document.querySelector('#flight-label').textContent = 'МИССИЯ / ' + settings.title.toUpperCase();

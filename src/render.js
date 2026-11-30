@@ -1,5 +1,6 @@
 import { WORLD, RADII } from './game/core.js';
 import { RALLY } from './game/rally.js';
+import { drawBrainrot, drawRobloxShip, drawDoomsday } from './brainrot-render.js';
 
 const PALETTES = {
   classic: {
@@ -11,6 +12,11 @@ const PALETTES = {
     background: '#200d29', grid: '#42203f', star: '#ffd0ed', faintStar: '#955482',
     rock: '#eea0d3', rockFill: '#8a2b6744', shot: '#fff0aa', flame: '#ffb5e1',
     ship: '#fff0fa', shipFill: '#ed2595',
+  },
+  brainrot: {
+    background: '#141329', grid: '#2c284b', star: '#b8ff65', faintStar: '#635580',
+    rock: '#b8ff65', rockFill: '#6555e7', shot: '#c9ff78', flame: '#ffab57',
+    ship: '#b8ff65', shipFill: '#6555e7',
   },
 };
 
@@ -92,6 +98,7 @@ export function createRenderer(canvas) {
     ctx.lineWidth = 1.5;
     for (const rock of state.asteroids) {
       wrapped(rock, () => {
+        if (state.doomsday) { drawBrainrot(ctx, rock, state.elapsed); return; }
         ctx.strokeStyle = palette.rock;
         ctx.fillStyle = palette.rockFill;
         ctx.beginPath();
@@ -104,11 +111,11 @@ export function createRenderer(canvas) {
           if (vertex === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
         }
         ctx.closePath(); ctx.fill(); ctx.stroke();
-      }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      }, !['survival', 'dream-rally', 'brainrot'].includes(state.settings.mode));
     }
     ctx.fillStyle = palette.shot;
     for (const shot of state.bullets) {
-      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally'].includes(state.settings.mode));
+      wrapped(shot, () => { ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, Math.PI * 2); ctx.fill(); }, !['survival', 'dream-rally', 'brainrot'].includes(state.settings.mode));
     }
     if (state.ufo) {
       wrapped(state.ufo, () => {
@@ -123,9 +130,11 @@ export function createRenderer(canvas) {
     for (const shot of state.enemyBullets) {
       ctx.beginPath(); ctx.arc(shot.x, shot.y, 5, 0, Math.PI * 2); ctx.fill();
     }
+    if (state.doomsday) drawDoomsday(ctx, state);
     if (state.status === 'gameover') return;
-    if (state.ship.invulnerable > 0 && Math.floor(state.elapsed * 10) % 2 === 0) return;
+    if (state.ship.invulnerable > 0 && state.doomsday?.phase !== 'blast' && state.doomsday?.phase !== 'complete' && Math.floor(state.elapsed * 10) % 2 === 0) return;
     wrapped(state.ship, () => {
+      if (state.doomsday) { drawRobloxShip(ctx, thrust, state.elapsed); return; }
       if (state.rally?.shields > 0 || state.rally?.dashRemaining > 0) {
         ctx.strokeStyle = state.rally.dashRemaining > 0 ? '#fff0ad' : '#ff8ecd';
         ctx.lineWidth = 2;
@@ -142,6 +151,6 @@ export function createRenderer(canvas) {
       ctx.strokeStyle = palette.ship; ctx.fillStyle = palette.shipFill; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.moveTo(18, 0); ctx.lineTo(-11, -11); ctx.lineTo(-6, 0); ctx.lineTo(-11, 11); ctx.closePath();
       ctx.fill(); ctx.stroke();
-    }, !['survival', 'dream-rally'].includes(state.settings.mode));
+    }, !['survival', 'dream-rally', 'brainrot'].includes(state.settings.mode));
   };
 }
