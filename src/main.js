@@ -22,6 +22,10 @@ const rallyStage = document.querySelector('#rally-stage');
 const overlayTitle = document.querySelector('#overlay-title');
 const overlayCopy = document.querySelector('#overlay-copy');
 const overlayTag = document.querySelector('#overlay-tag');
+const controlScheme = document.querySelector('#control-scheme');
+const turnKeys = document.querySelector('#turn-keys');
+const turnPointer = document.querySelector('#turn-pointer');
+const controlNote = document.querySelector('#control-note');
 const missionPicker = document.createElement('select');
 missionPicker.setAttribute('aria-label', 'Миссия');
 for (const mission of missions) {
@@ -40,11 +44,37 @@ let mode = 'ready';
 const held = new Set();
 let accumulator = 0;
 let previousTime = 0;
+// Cursor position in logical pixels while the pointer is over the field.
+let pointer = null;
+let pointerAim = false;
+
+// The scheme is a preference, not part of a run: it may change mid-flight.
+function updateControlScheme() {
+  pointerAim = controlScheme.value === 'pointer';
+  turnKeys.hidden = pointerAim;
+  turnPointer.hidden = !pointerAim;
+  controlNote.textContent = pointerAim
+    ? 'Курсор над полем задаёт курс, W — тяга. Корабль проходит сквозь края поля.'
+    : 'Также: A/D — поворот, W — тяга. Корабль проходит сквозь края поля.';
+  if (pointerAim) pointer = null;
+  // Changing the scheme during a flight must not leave keyboard focus in the menu.
+  if (mode === 'playing') canvas.focus();
+}
+
+function trackPointer(event) {
+  const rect = canvas.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const x = (event.clientX - rect.left) * WORLD.width / rect.width;
+  const y = (event.clientY - rect.top) * WORLD.height / rect.height;
+  pointer = x >= 0 && x <= WORLD.width && y >= 0 && y <= WORLD.height ? { x, y } : null;
+}
 
 function input() {
+  const aim = pointerAim ? pointer : null;
   return {
-    left: held.has('ArrowLeft') || held.has('KeyA'),
-    right: held.has('ArrowRight') || held.has('KeyD'),
+    left: !pointerAim && (held.has('ArrowLeft') || held.has('KeyA')),
+    right: !pointerAim && (held.has('ArrowRight') || held.has('KeyD')),
+    pointer: aim || undefined,
     thrust: held.has('ArrowUp') || held.has('KeyW'),
     fire: held.has('Space'),
     dash: held.has('ShiftLeft') || held.has('ShiftRight'),
@@ -168,6 +198,10 @@ missionPicker.addEventListener('change', () => {
 });
 startButton.addEventListener('click', start);
 pauseButton.addEventListener('click', togglePause);
+controlScheme.addEventListener('change', updateControlScheme);
+window.addEventListener('pointermove', trackPointer);
+// Touch has no hover: a tap also tells the ship where to look.
+window.addEventListener('pointerdown', trackPointer);
 const gameKeys = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'KeyA', 'KeyD', 'KeyW', 'Space', 'ShiftLeft', 'ShiftRight']);
 window.addEventListener('keydown', event => {
   if (event.target.closest?.('button, select, input, textarea, a')) return;
@@ -197,6 +231,7 @@ function frame(timestamp) {
   requestAnimationFrame(frame);
 }
 updateMissionBriefing();
+updateControlScheme();
 updateHud();
 requestAnimationFrame(frame);
 

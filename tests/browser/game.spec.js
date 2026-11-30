@@ -31,6 +31,30 @@ test('keyboard thrust and firing update the game state', async ({ page }) => {
   await page.keyboard.up('Space');
 });
 
+test('keyboard scheme is the default and turns the ship', async ({ page }) => {
+  await expect(page.getByLabel('Схема')).toHaveValue('keys');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle)).toBeGreaterThan(-1.4);
+  await page.keyboard.up('ArrowRight');
+});
+
+test('cursor scheme aims the ship at the pointer and ignores the turn keys', async ({ page }) => {
+  await page.getByLabel('Схема').selectOption('pointer');
+  await expect(page.locator('#turn-pointer')).toBeVisible();
+  await expect(page.locator('#turn-keys')).toBeHidden();
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  const canvas = page.locator('#game');
+  await canvas.scrollIntoViewIfNeeded();
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box.x + box.width * 0.8, box.y + box.height * 0.5);
+  await expect.poll(() => page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle)).toBeCloseTo(0, 1);
+  await page.keyboard.down('ArrowRight');
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await page.keyboard.up('ArrowRight');
+  expect(Math.abs(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().ship.angle))).toBeLessThan(0.01);
+});
+
 test('pause freezes the simulation and resumes through the button', async ({ page }) => {
   await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
   await page.keyboard.press('KeyP');
