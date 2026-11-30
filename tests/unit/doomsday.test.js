@@ -98,6 +98,7 @@ test('brainrot fragments use physical positions rather than wrapping stream coll
   const split = stepGame(state, {}, 0.01);
   assert.equal(split.score, 20);
   assert.deepEqual(split.asteroids.map(fragment => fragment.size), [2, 2]);
+  assert.ok(split.asteroids.every(fragment => fragment.vx < 0));
 });
 
 test('entire seeded mission and finale reproduce exactly and replay resets everything', () => {
