@@ -82,6 +82,42 @@ test('losing before the bomb permits switching back to the classic game', async 
   expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState().doomsday)).toBeUndefined();
 });
 
+test('an escape detour preserves the bomb animation and the brainrot victory result', async ({ page }) => {
+  await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
+  await page.goto('/?mission=brainrot-tsar-bomba');
+  await page.getByRole('button', { name: 'Начать полёт', exact: true }).click();
+  await page.evaluate(() => {
+    const api = window.__ASTEROIDS_TEST__;
+    const state = api.getState();
+    state.elapsed = state.settings.durationSeconds - 0.01;
+    state.ship.invulnerable = 100;
+    api.setState(state);
+    api.advance();
+  });
+  await page.clock.runFor(400);
+  const blast = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  expect(blast.doomsday.phase).toBe('blast');
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await page.getByRole('button', { name: 'Начать', exact: true }).click();
+  await page.clock.runFor(500);
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'brainrot');
+  await expect(page.getByTestId('game-status')).toHaveText('Пауза');
+  await expect(page.getByTestId('objective')).toHaveText('Царь-бомба: ударная волна');
+  await page.clock.runFor(1000);
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(blast);
+  await page.getByRole('button', { name: 'Продолжить', exact: true }).click();
+  await page.clock.runFor(3200);
+  await expect(page.getByRole('heading', { name: 'Брейнрот обнулён!' })).toBeVisible();
+  const victory = await page.evaluate(() => window.__ASTEROIDS_TEST__.getState());
+  await page.getByRole('button', { name: 'Сыграть наоборот', exact: true }).click();
+  await page.getByRole('button', { name: 'Вернуться к миссии', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Брейнрот обнулён!' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Повторить миссию', exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.__ASTEROIDS_TEST__.getState())).toEqual(victory);
+});
+
 test('brainrot can be completed with normal keyboard controls and damage', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-01-01T00:00:00Z') });
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'));
